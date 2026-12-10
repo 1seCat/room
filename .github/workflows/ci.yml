@@ -1,0 +1,184 @@
+# Сборка, тесты, публикация образа и деплой.
+#
+# Это шаблон: в этом проекте он не запускался. Перед использованием задайте
+# в настройках репозитория (Settings → Secrets and variables → Actions):
+#   Secret  YC_AUTHORIZED_KEY_JSON      — авторизованный ключ сервисного аккаунта (JSON);
+#                                         аккаунту нужны права на push в реестр и на деплой ревизии.
+#   Variable YC_CONTAINER_REGISTRY       — путь к реестру, например cr.ru-central1.yandexcloud.net/crpabc123
+#   Secret  YC_FRONTEND_ACCESS_KEY_ID,
+#           YC_FRONTEND_SECRET_ACCESS_KEY — статический ключ с правом писать в бакет фронтенда.
+#   Variable YC_FRONTEND_BUCKET          — публичный бакет со статикой фронтенда, например komnata-web
+#   Variable YC_API_PUBLIC_URL           — адрес API, к которому будет обращаться фронтенд,
+#                                         например https://api.example.ru
+#
+# Интеграционные тесты поднимают PostgreSQL 16 и MinIO в Testcontainers —
+# на штатных runner-ах Ubuntu Docker уже установлен.
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '24'
+  IMAGE_NAME: komnata-api
+
+jobs:
+  build-and-test:
+    name: Сборка и тесты
+    runs-on: ubuntu-latest
+    steps:
+      - name: Получение исходников
+        uses: actions/checkout@v4
+
+      - name: Установка .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Восстановление зависимостей
+        run: dotnet restore
+
+      - name: Сборка (предупреждения считаются ошибками)
+        run: dotnet build --no-restore --configuration Release /p:warnaserror
+
+      - name: Тесты (unit + интеграционные с PostgreSQL и MinIO)
+        run: >
+          dotnet test --no-build --configuration Release
+          --logger "trx;LogFileName=test-results.trx" --results-directory ./test-results
+
+      - name: Отчёт о тестах
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results
+
+      # Фронтенд: проверка типов входит в `npm run build`.
+      - name: Установка Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Зависимости фронтенда
+        working-directory: frontend
+        run: npm ci --no-fund --no-audit
+
+      - name: "Фронтенд: unit-тесты и сборка"
+        working-directory: frontend
+        run: |
+          npm test
+          npm run build
+
+      - name: Проверка сборки Docker-образа
+        run: docker build --file src/Komnata.Api/Dockerfile --tag "$IMAGE_NAME:${{ github.sha }}" .
+
+      - name: Проверка сборки Docker-образа фронтенда
+        run: docker build --file frontend/Dockerfile --tag komnata-frontend:${{ github.sha }} frontend
+
+  push-image:
+    name: Публикация образа в Container Registry
+    # Только для основной ветки и только после успешных тестов.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Получение исходников
+        uses: actions/checkout@v4
+
+      - name: Сборка образа
+        run: >
+          docker build --file src/Komnata.Api/Dockerfile
+          --tag "${{ vars.YC_CONTAINER_REGISTRY }}/${IMAGE_NAME}:${{ github.sha }}" .
+
+      - name: Вход в Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: cr.ru-central1.yandexcloud.net
+          username: json_key
+          password: ${{ secrets.YC_AUTHORIZED_KEY_JSON }}
+
+      - name: Отправка образа
+        run: docker push "${{ vars.YC_CONTAINER_REGISTRY }}/${IMAGE_NAME}:${{ github.sha }}"
+
+  deploy:
+    name: Деплой ревизии Serverless Container
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: push-image
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Получение исходников
+        uses: actions/checkout@v4
+
+      - name: Установка Yandex Cloud CLI
+        run: curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -a /usr/local/bin
+
+      - name: Аутентификация сервисным аккаунтом
+        env:
+          YC_KEY_JSON: ${{ secrets.YC_AUTHORIZED_KEY_JSON }}
+        run: |
+          echo "$YC_KEY_JSON" > authorized_key.json
+          yc config profile create ci --service-account-key-file authorized_key.json
+
+      - name: Подстановка тега образа в шаблон ревизии
+        run: sed -i "s#<tag>#${{ github.sha }}#" infra/serverless/container.yaml
+
+      # Миграции базы применяются при старте контейнера (сервер БД в приватной подсети
+      # недоступен из CI напрямую).
+      - name: Создание ревизии контейнера
+        run: yc serverless container revision deploy --name komnata-api --file infra/serverless/container.yaml
+
+  deploy-frontend:
+    name: Публикация фронтенда в Object Storage
+    # Только для основной ветки и только после успешных тестов.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Получение исходников
+        uses: actions/checkout@v4
+
+      - name: Установка Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Сборка фронтенда
+        working-directory: frontend
+        env:
+          # Статика лежит в бакете, API — в контейнере: адрес API вшивается в сборку.
+          VITE_API_BASE: ${{ vars.YC_API_PUBLIC_URL }}
+        run: |
+          npm ci --no-fund --no-audit
+          npm run build
+
+      # AWS CLI предустановлен на runner-ах Ubuntu. Сначала файлы сборки, затем страница:
+      # иначе страница может сослаться на файлы, которых ещё нет в бакете.
+      # Старые файлы не удаляются: на них могут ссылаться давно открытые вкладки (docs/deployment.md).
+      - name: Публикация статики
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_FRONTEND_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_FRONTEND_SECRET_ACCESS_KEY }}
+          BUCKET: ${{ vars.YC_FRONTEND_BUCKET }}
+        run: |
+          set -eu
+          ENDPOINT=https://storage.yandexcloud.net
+          aws --endpoint-url "$ENDPOINT" s3 sync frontend/dist/assets "s3://$BUCKET/assets" \
+            --cache-control "public, max-age=31536000, immutable"
+          aws --endpoint-url "$ENDPOINT" s3 cp frontend/dist/index.html "s3://$BUCKET/index.html" \
+            --cache-control "no-cache" --content-type "text/html; charset=utf-8"

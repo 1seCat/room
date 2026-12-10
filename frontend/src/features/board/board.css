@@ -1,0 +1,546 @@
+/* ===== Доска со стикерами ===== */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.board__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  z-index: 2;
+}
+
+.board__heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.board__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40vw;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.board__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.board__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 200px;
+  min-width: 160px;
+  max-width: 340px;
+}
+
+.search-box > svg {
+  position: absolute;
+  left: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.input--with-icon {
+  padding-left: 34px;
+}
+
+.input--select {
+  width: auto;
+  min-width: 130px;
+}
+
+/* Переключатель «Все / Избранное» */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  gap: 2px;
+}
+
+.segmented__button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented__button:hover {
+  color: var(--text);
+}
+
+.segmented__button.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.zoom-controls__value {
+  min-width: 46px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+/* ===== Холст ===== */
+
+.board-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background-color: #eef0f4;
+  background-image: radial-gradient(circle, rgba(40, 50, 70, 0.2) 1px, transparent 1.4px);
+  cursor: default;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.board-canvas--editable {
+  cursor: grab;
+}
+
+.board-canvas--panning {
+  cursor: grabbing;
+}
+
+.board-canvas__world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.board-canvas__hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+}
+
+.board-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 32px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--text-muted);
+  text-align: center;
+  max-width: 360px;
+}
+
+.board-hint strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.board-hint--lost {
+  flex-direction: row;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.board__help {
+  margin: 0;
+  padding: 6px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  background: var(--surface);
+}
+
+/* ===== Адаптивность ===== */
+
+/* Правила планшета и смартфона лежат здесь, а не в shell.css: этот файл подключается позже */
+@media (max-width: 900px) {
+  /* Страница прокручивается целиком, а доска сохраняет фиксированную высоту: поле перетаскивается внутри неё */
+  .board {
+    height: auto;
+  }
+
+  .board-canvas {
+    flex: none;
+    height: 72vh;
+    min-height: 420px;
+  }
+}
+
+@media (max-width: 700px) {
+  .board__help {
+    display: none;
+  }
+}
+
+/* ===== Стикер ===== */
+
+.sticker {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  /* Сам стикер не обрезает содержимое (это делает .sticker__inner), чтобы захваты за границы
+     и углы выступали наружу и за них удобно было браться. */
+  /* Свой контекст наложения: захваты стикера не перехватывают нажатия на соседние стикеры. */
+  isolation: isolate;
+}
+
+.sticker__inner {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--note-body);
+  box-shadow: 0 2px 6px rgba(20, 30, 50, 0.22);
+}
+
+.sticker--dragging .sticker__inner {
+  box-shadow: 0 16px 36px rgba(20, 30, 50, 0.35);
+}
+
+/* Избранное выделяется рамкой: она не меняет ни цвет, ни размер, ни положение стикера. */
+.sticker--favorite {
+  outline: 3px solid var(--favorite);
+  outline-offset: 1px;
+}
+
+.sticker--draggable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sticker--dragging {
+  cursor: grabbing;
+  z-index: 30;
+}
+
+.sticker:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sticker--favorite:focus-visible {
+  box-shadow: 0 0 0 6px var(--primary);
+}
+
+.sticker--tactility { --note-accent: #f2c14e; --note-body: #fff7d9; }
+.sticker--activity { --note-accent: #7cc476; --note-body: #ebf7e8; }
+.sticker--product { --note-accent: #6ea8ec; --note-body: #e8f1fc; }
+.sticker--other { --note-accent: #b795d8; --note-body: #f3ecf9; }
+
+.sticker__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 5px 6px 5px 9px;
+  background: var(--note-accent);
+  color: #232a36;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.sticker__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.sticker__type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticker__star {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #4a5566;
+  cursor: pointer;
+}
+
+.sticker__star:hover {
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.sticker__star.is-active {
+  color: #1b7a3d;
+}
+
+.sticker__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px 4px;
+  overflow: hidden;
+}
+
+.sticker__title {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.sticker__text {
+  flex: 1 1 auto;
+  min-height: 0;
+  font-size: 14px;
+  line-height: 1.42;
+  white-space: pre-wrap;
+  overflow: hidden;
+  word-break: break-word;
+  mask-image: linear-gradient(180deg, #000 82%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent);
+}
+
+.sticker__thumbs {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 8px;
+  overflow: hidden;
+}
+
+.sticker__thumb {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.sticker__more {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4a5566;
+}
+
+/* Углы и границы для изменения размера выступают за стикер и видны при наведении на него. */
+.sticker__handle {
+  position: absolute;
+  z-index: 4;
+}
+
+/* На сенсорных экранах наведения нет — показываем захваты всегда. */
+@media (hover: none) {
+  .sticker__handle::after {
+    opacity: 0.55;
+  }
+}
+
+.sticker__handle::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid #4a5566;
+  opacity: 0;
+  transition: opacity 0.12s;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.sticker:hover .sticker__handle::after,
+.sticker:focus-within .sticker__handle::after {
+  opacity: 1;
+}
+
+.sticker__handle[data-handle="n"] { top: -7px; left: 16px; right: 16px; height: 14px; cursor: ns-resize; }
+.sticker__handle[data-handle="s"] { bottom: -7px; left: 16px; right: 16px; height: 14px; cursor: ns-resize; }
+.sticker__handle[data-handle="w"] { left: -7px; top: 16px; bottom: 16px; width: 14px; cursor: ew-resize; }
+.sticker__handle[data-handle="e"] { right: -7px; top: 16px; bottom: 16px; width: 14px; cursor: ew-resize; }
+.sticker__handle[data-handle="nw"] { top: -7px; left: -7px; width: 22px; height: 22px; cursor: nwse-resize; }
+.sticker__handle[data-handle="se"] { bottom: -7px; right: -7px; width: 22px; height: 22px; cursor: nwse-resize; }
+.sticker__handle[data-handle="ne"] { top: -7px; right: -7px; width: 22px; height: 22px; cursor: nesw-resize; }
+.sticker__handle[data-handle="sw"] { bottom: -7px; left: -7px; width: 22px; height: 22px; cursor: nesw-resize; }
+
+/* ===== Форма стикера и просмотр записи ===== */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form__error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: #fdecec;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.type-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.type-picker__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.type-picker__option--tactility { border-color: #e3b53c; background: #fff7d9; }
+.type-picker__option--activity { border-color: #5fae59; background: #ebf7e8; }
+.type-picker__option--product { border-color: #4f90dd; background: #e8f1fc; }
+.type-picker__option--other { border-color: #9d78c4; background: #f3ecf9; }
+
+.type-picker__option.is-active {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .type-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.record-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-view__type {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #232a36;
+}
+
+.record-view--tactility .record-view__type { background: #f2c14e; }
+.record-view--activity .record-view__type { background: #7cc476; }
+.record-view--product .record-view__type { background: #6ea8ec; }
+.record-view--other .record-view__type { background: #b795d8; }
+
+.record-view__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.record-view__text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.record-view__meta {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}

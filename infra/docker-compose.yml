@@ -1,0 +1,106 @@
+# Локальная разработка: React-фронтенд (nginx) + API в Docker-контейнере + PostgreSQL 16
+# + MinIO (S3-совместимое хранилище).
+#
+#   cd infra && cp .env.example .env   # задайте пароли
+#   docker compose up --build
+#   Приложение: http://localhost:8088         (фронтенд; запросы /api проксируются к API)
+#   API:        http://localhost:8080         Swagger: http://localhost:8080/swagger
+#   MinIO:      http://localhost:9001         (консоль, логин/пароль из .env)
+#
+# Для отдельного сервера применяется поверх этого файла docker-compose.prod.yml (docs/deployment-server.md).
+# Секреты в Yandex Cloud хранятся иначе — в Lockbox (docs/deployment.md).
+
+name: komnata
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: src/Komnata.Api/Dockerfile
+    image: komnata-api:local
+    environment:
+      # В окружении Development действуют appsettings.Development.json: Swagger включён,
+      # а атрибут Secure у cookie выключен, потому что локально API доступен по HTTP без TLS.
+      # В рабочем окружении (Production) Secure включён всегда.
+      ASPNETCORE_ENVIRONMENT: Development
+      Database__ApplyMigrationsAtStartup: "true"
+      ConnectionStrings__Database: "Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      ObjectStorage__Endpoint: "http://minio:9000"
+      ObjectStorage__Bucket: "${S3_BUCKET}"
+      ObjectStorage__AccessKey: "${MINIO_ROOT_USER}"
+      ObjectStorage__SecretKey: "${MINIO_ROOT_PASSWORD}"
+      ObjectStorage__Region: "us-east-1"
+      ObjectStorage__ForcePathStyle: "true"
+      ObjectStorage__AutoCreateBucket: "true"
+      Jobs__InternalKey: "${JOBS_INTERNAL_KEY:-}"
+      # Адрес, с которого разрабатываемый фронтенд обращается к API.
+      Cors__AllowedOrigins__0: "http://localhost:5173"
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    # В образе .NET нет curl/wget, поэтому проверка — простое TCP-соединение с портом приложения.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB}"
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"${POSTGRES_USER}\" -d \"${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # MinIO. Официальный образ minio/minio удалён из Docker Hub, поэтому используется тот же MinIO
+  # (RELEASE.2025-07-23) из архива Bitnami. Другой S3-совместимый сервер можно указать в .env
+  # через MINIO_IMAGE; значение по умолчанию задано здесь, чтобы проект оставался рабочим
+  # (например, для docker compose down) и без .env.
+  minio:
+    image: "${MINIO_IMAGE:-bitnamilegacy/minio:2025.7.23-debian-12-r5}"
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD}"
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      # Монтировать нужно сам этот путь, а не /bitnami: у образа /bitnami/minio/data объявлен
+      # томом, и при монтировании выше Docker заводит под него анонимный том, содержимое которого
+      # (изображения, ключи защиты) пропадает после docker compose down.
+      - minio_data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  # Фронтенд: статическая сборка React, которую раздаёт nginx; он же проксирует /api к API,
+  # чтобы страница и API были на одном источнике.
+  frontend:
+    build:
+      context: ../frontend
+    image: komnata-frontend:local
+    ports:
+      - "${FRONTEND_PORT:-8088}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  minio_data:

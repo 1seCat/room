@@ -1,0 +1,617 @@
+/* ===== Календарь ===== */
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--surface);
+}
+
+.calendar__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  z-index: 2;
+}
+
+.calendar__nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.calendar__period {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.calendar__spacer {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.calendar__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.calendar__grid {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  gap: 8px;
+  overflow: auto;
+}
+
+.calendar__readonly {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ===== Сетка месяца ===== */
+
+.month-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  /* Строка с названиями дней недели — компактная, остальные шесть — недели месяца. */
+  grid-template-rows: auto repeat(6, minmax(84px, 1fr));
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--border);
+}
+
+.month-grid__head {
+  padding: 6px;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.month-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.month-cell--outside {
+  background: #fafbfc;
+  color: var(--text-muted);
+}
+
+.month-cell--writable {
+  cursor: copy;
+}
+
+.month-cell--writable:hover {
+  background: #f3f6fc;
+}
+
+.month-cell--today {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.month-cell__date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.month-cell--today .month-cell__number {
+  color: var(--primary);
+}
+
+/* День с записями выделяется: точка и число записей. */
+.month-cell--has-records .month-cell__number::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+  vertical-align: middle;
+}
+
+.month-cell__count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 17px;
+}
+
+.month-cell__chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.month-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  width: 100%;
+  padding: 1px 5px;
+  border: 0;
+  border-left: 3px solid var(--primary);
+  border-radius: 4px;
+  background: var(--surface-2);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.month-chip:hover {
+  background: #e6edff;
+}
+
+.month-chip__time {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-chip__title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.month-cell__more {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ===== Сетка дня и недели ===== */
+
+.time-grid {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-y: auto;
+  background: var(--surface);
+}
+
+.time-grid__header,
+.time-grid__body {
+  display: grid;
+  grid-template-columns: 56px repeat(var(--days), minmax(0, 1fr));
+}
+
+.time-grid__header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.time-grid__dayhead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-left: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.time-grid__weekday {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.time-grid__dayhead--today .time-grid__date {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.time-grid__dayhead--today {
+  background: #eef3ff;
+}
+
+.time-grid__body {
+  position: relative;
+  height: calc(24 * var(--hour-height));
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--hour-height) - 1px),
+    var(--border) calc(var(--hour-height) - 1px),
+    var(--border) var(--hour-height)
+  );
+}
+
+.time-grid__hours {
+  position: relative;
+}
+
+.time-grid__hour {
+  height: var(--hour-height);
+  padding: 2px 6px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-grid__column {
+  position: relative;
+  border-left: 1px solid var(--border);
+}
+
+.time-grid__column--writable {
+  cursor: copy;
+}
+
+.time-grid__column--today {
+  background: rgba(53, 100, 224, 0.05);
+}
+
+.time-event {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: calc(var(--hour-height) - 8px);
+  padding: 3px 6px;
+  border: 0;
+  border-left: 3px solid var(--primary);
+  border-radius: 6px;
+  background: #e6edff;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.time-event:hover {
+  background: #d6e1ff;
+}
+
+.time-event__time {
+  display: block;
+  color: var(--primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-event__title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.time-grid__now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px solid #e5484d;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* ===== Список записей ===== */
+
+.record-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.record-list__header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.record-list__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.record-list__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.record-list__period {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.record-list .search-box {
+  /* В шапке-колонке базовый flex-basis растягивал бы поиск по вертикали. */
+  flex: none;
+  max-width: none;
+}
+
+.record-list__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px 16px;
+}
+
+.record-list__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.record-group__date {
+  margin: 12px 0 4px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.record-group__date.is-today {
+  color: var(--primary);
+}
+
+.record-group__items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.record-item {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.record-item:hover {
+  border-color: var(--primary);
+}
+
+.record-item__time {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.record-item__time small {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.record-item__main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.record-item__title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.record-item__text {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.record-item__thumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.record-item__thumb {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.record-item__more {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ===== Карточки записей в диалоге ===== */
+
+.record-details {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.record-details > div {
+  display: flex;
+  gap: 10px;
+}
+
+.record-details dt {
+  flex: 0 0 150px;
+  color: var(--text-muted);
+}
+
+.record-details dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.record-details__zone {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.form__note {
+  margin: -6px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #e0a52d;
+  border-radius: 4px;
+  background: #fff7e0;
+  font-size: 13px;
+}
+
+/* ===== Адаптивность ===== */
+
+@media (max-width: 1100px) {
+  .calendar__body {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 900px) {
+  .calendar {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .calendar__spacer {
+    display: none;
+  }
+
+  .calendar__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendar__grid {
+    overflow: visible;
+  }
+
+  .month-grid {
+    min-height: 420px;
+  }
+
+  .time-grid {
+    max-height: 70vh;
+  }
+
+  .record-list {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .record-list__body {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .month-grid {
+    grid-template-rows: auto repeat(6, minmax(56px, auto));
+  }
+
+  .month-cell {
+    padding: 2px;
+    align-items: center;
+  }
+
+  .month-cell__chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  /* На узком экране запись в ячейке — компактный маркер-таблетка */
+  .month-chip {
+    width: 20px;
+    height: 5px;
+    min-height: 5px;
+    padding: 0;
+    border-left: 0;
+    border-radius: 3px;
+    background: var(--primary);
+  }
+
+  .month-chip__time,
+  .month-chip__title,
+  .month-cell__more {
+    display: none;
+  }
+
+  .record-details dt {
+    flex-basis: 120px;
+  }
+}

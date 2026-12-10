@@ -1,0 +1,14 @@
+# Контекст сборки Docker-образа API: только исходники src/ и общие props-файлы.
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+**/*.user
+**/*.md
+.git/
+.github/
+.idea/
+.vs/
+tests/
+docs/
+infra/

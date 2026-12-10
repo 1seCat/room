@@ -1,0 +1,74 @@
+# Рабочая конфигурация для отдельного сервера. Применяется поверх docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile tls up -d --build
+#
+# Чтобы не указывать файлы в каждой команде, задайте COMPOSE_FILE и COMPOSE_PROFILES в .env —
+# так сделано в .env.server.example. Пошаговая инструкция: docs/deployment-server.md.
+#
+# Чем отличается от конфигурации для разработки:
+#   • API работает в окружении Production: cookie сессии всегда Secure (нужно HTTPS),
+#     Swagger выключен, логи в JSON;
+#   • база, MinIO и API доступны только с самого сервера (127.0.0.1), наружу — только веб;
+#   • контейнеры перезапускаются сами после сбоя и перезагрузки сервера;
+#   • журнал каждого контейнера ограничен по размеру.
+#
+# Профиль tls добавляет Caddy с сертификатом Let's Encrypt — домен задаётся в .env (SITE_ADDRESS).
+# Без профиля веб доступен на 127.0.0.1:8088 для nginx или Caddy, уже установленных на сервере.
+# Нужен Docker Compose не ниже 2.24.4 (тег !override).
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Фронтенд и API на одном адресе — CORS не нужен.
+      Cors__AllowedOrigins__0: null
+    ports: !override
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    restart: unless-stopped
+    logging: *default-logging
+
+  postgres:
+    ports: !override
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    restart: unless-stopped
+    logging: *default-logging
+
+  minio:
+    ports: !override
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    restart: unless-stopped
+    logging: *default-logging
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:${FRONTEND_PORT:-8088}:80"
+    restart: unless-stopped
+    logging: *default-logging
+
+  caddy:
+    profiles: ["tls"]
+    image: docker.io/library/caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Задайте в .env домен приложения, например SITE_ADDRESS=app.example.ru}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Здесь лежат полученные сертификаты: без этого тома они будут выпускаться заново при каждом запуске.
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    logging: *default-logging
+
+volumes:
+  caddy_data:
+  caddy_config:

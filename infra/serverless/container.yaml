@@ -1,0 +1,70 @@
+# Шаблон ревизии Serverless Container с API.
+#
+# Применение (из каталога infra/serverless):
+#   yc serverless container revision deploy --name komnata-api --file container.yaml
+#
+# Значения в <угловых скобках> замените на свои. Секреты в файл не вписывайте:
+# ниже они подключаются из Yandex Lockbox по имени переменной окружения.
+# Формат файла сверьте с актуальной документацией Yandex Cloud — шаблон собран по ней,
+# но в этом проекте не выполнялся.
+container:
+  image:
+    # Адрес образа в Container Registry, например cr.ru-central1.yandexcloud.net/crpabc123/komnata-api:GIT-SHA
+    url: <registry-id>.ru-central1.yandexcloud.net/<registry-path>/komnata-api:<tag>
+    # Сервисный аккаунт, от имени которого работает контейнер.
+    service_account_id: <service-account-id>
+
+  resources:
+    # Миниатюры создаются в памяти, файл — до 10 МБ: 1 ГБ даёт запас на несколько параллельных запросов.
+    memory: 1024M
+    core_fraction: 50
+
+  # Хеширование пароля (PBKDF2) и загрузка файлов занимают секунды — дефолтных 3 секунд мало.
+  execution_timeout: 30s
+
+  # Запросов на один экземпляр. С ростом числа уменьшайте память на запрос.
+  concurrency: 4
+
+  scale_type:
+    policy:
+      type: autoscaling
+      min_instances: 0
+      max_instances: 4
+
+  environment:
+    ASPNETCORE_ENVIRONMENT: Production
+    # Миграции применяются при старте контейнера (сервер БД должен быть доступен).
+    Database__ApplyMigrationsAtStartup: "true"
+    # Строка подключения к Managed PostgreSQL в приватной подсети — без пароля.
+    # Если пароль в строке не задан, Npgsql берёт его из переменной окружения PGPASSWORD,
+    # которая подключается ниже секретом Lockbox. Так пароль не попадает в конфигурацию.
+    ConnectionStrings__Database: Host=<cluster-id>.rw.ru-central1.postgres.cloud.yandex.net;Port=6432;Database=komnata;Username=komnata
+    ObjectStorage__Endpoint: https://storage.yandexcloud.net
+    ObjectStorage__Bucket: komnata
+    ObjectStorage__Region: ru-central1
+    ObjectStorage__ForcePathStyle: "false"
+    # Ключи доступа к Object Storage приходят секретами: ObjectStorage__AccessKey и ObjectStorage__SecretKey.
+    # Адреса фронтенда, которым разрешено обращаться к API с cookie.
+    Cors__AllowedOrigins__0: https://<frontend-domain>
+    # Фоновая очистка в serverless не гарантирована: запускайте её по расписанию
+    # (cron-триггер → POST /api/internal/cleanup с заголовком X-Internal-Key).
+    Jobs__Enabled: "false"
+    Jobs__InternalKey: ""   # значение подключается секретом с тем же именем переменной
+
+  secrets:
+    - environmentVariableName: PGPASSWORD
+      id: <lockbox-secret-id>
+      key: pg_password
+    - environmentVariableName: ObjectStorage__AccessKey
+      id: <lockbox-secret-id>
+      key: object_storage_access_key
+    - environmentVariableName: ObjectStorage__SecretKey
+      id: <lockbox-secret-id>
+      key: object_storage_secret_key
+    - environmentVariableName: Jobs__InternalKey
+      id: <lockbox-secret-id>
+      key: cleanup_internal_key
+
+  logs_options:
+    disabled: false
+    # Логи пишутся в stdout в JSON и попадают в Cloud Logging (Serilog → Console → CLEF-формат).

@@ -1,0 +1,127 @@
+/* ===== Экран входа и регистрации ===== */
+
+.auth {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: linear-gradient(135deg, #f7c948 0%, #f4f5f7 38%, #f4f5f7 62%, #a8cdf9 100%);
+}
+
+.auth__card {
+  width: 100%;
+  max-width: 520px;
+  padding: 28px 28px 24px;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.auth__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+
+.auth__logo {
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.auth__tagline {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.auth__tabs {
+  display: flex;
+  margin-bottom: 18px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.auth__tab {
+  flex: 1;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: calc(var(--radius) - 3px);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.auth__tab.is-active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.auth__notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid #e0a52d;
+  border-radius: var(--radius);
+  background: #fff7e0;
+  font-size: 14px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.auth-form__scenario {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.choice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice-card span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.choice-card.is-active {
+  border-color: var(--primary);
+  background: #f3f6ff;
+}
+
+@media (max-width: 520px) {
+  .auth__card {
+    padding: 20px 16px;
+  }
+
+  .auth-form__row,
+  .auth-form__scenario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

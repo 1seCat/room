@@ -1,0 +1,15 @@
+# Единый перевод строк в репозитории: LF везде, CRLF — только для .sln и Windows-скриптов.
+* text=auto eol=lf
+
+*.sln text eol=crlf
+*.slnx text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+# Двоичные файлы (например, список паролей не должен искажаться при экспорте).
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
